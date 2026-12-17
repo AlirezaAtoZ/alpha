@@ -14,13 +14,14 @@ type Pair = {x:number; center:number; top:Phaser.GameObjects.TileSprite; bottom:
 export class GameScene extends Phaser.Scene {
  private player!: Phaser.GameObjects.Arc;
  private character!: Phaser.GameObjects.Image;
- private puffs: {sprite:Phaser.GameObjects.Image; age:number; life:number; width:number}[]=[];
+ private puffs: {sprite:Phaser.GameObjects.Image; age:number; life:number; width:number; phase:number}[]=[];
  private emitDelay=0;
  private exhaustJet!: Phaser.GameObjects.Image;
  private visualTime=0;
+ private capePhase=0;
  private scenery!: Scenery;
  preload(){
-  this.load.image('alpha-character',import.meta.env.BASE_URL+'assets/hero.webp');
+  this.load.spritesheet('alpha-character',import.meta.env.BASE_URL+'assets/hero-flight.webp',{frameWidth:368,frameHeight:221});
   this.load.image('alpha-stone',import.meta.env.BASE_URL+'assets/stone.webp');
   this.load.image('alpha-exhaust',import.meta.env.BASE_URL+'assets/exhaust.webp');
  }
@@ -38,7 +39,7 @@ export class GameScene extends Phaser.Scene {
  private fuelSpent=0;
  private refillDelay=0;
  private burstActive=false;
- private fuelBar!: Phaser.GameObjects.Graphics;
+ private fuelBar!: HTMLDivElement;
  private pointerId=-1;
  private immunity=0; private exhaust=0; private best=0;
  create(){
@@ -50,12 +51,13 @@ export class GameScene extends Phaser.Scene {
   this.scenery=new Scenery();
   this.emitDelay=0;
   this.exhaustJet=this.add.image(0,0,'alpha-exhaust').setOrigin(.96,.55).setDepth(1).setVisible(false);
-  this.puffs=Array.from({length:16},()=>({sprite:this.add.image(0,0,'alpha-exhaust').setOrigin(.96,.55).setVisible(false).setDepth(1),age:0,life:0,width:0}));
+  this.puffs=Array.from({length:16},()=>({sprite:this.add.image(0,0,'alpha-exhaust').setOrigin(.96,.55).setVisible(false).setDepth(1),age:0,life:0,width:0,phase:0}));
   for(let i=0;i<3;i++){const top=this.add.tileSprite(0,0,t.obstacleWidth,1,'alpha-stone').setOrigin(0).setTileScale(1/3,.4).setFlipY(true);const bottom=this.add.tileSprite(0,0,t.obstacleWidth,1,'alpha-stone').setOrigin(0).setTileScale(1/3,.4);const p={x:540+i*t.spacing,center:320,top,bottom};this.pairs.push(p);this.place(p);}
   this.player=this.add.circle(t.playerX,320,t.playerRadius,0x704831);
   this.player.setVisible(false);
   this.visualTime=0;
-  this.character=this.add.image(t.playerX,320,'alpha-character').setOrigin(.68,.56).setDisplaySize(76,57).setDepth(3);
+  this.capePhase=0;
+  this.character=this.add.image(t.playerX,320,'alpha-character',0).setOrigin(.68,.56).setScale(76 / 368).setDepth(3);
   const overlay=document.createElement('div');
   Object.assign(overlay.style,{position:'fixed',pointerEvents:'none',zIndex:'10',color:'white',fontFamily:'Arial, sans-serif',textShadow:'0 1px 3px #33263e, 0 0 2px #33263e'});
   document.body.append(overlay);
@@ -63,14 +65,24 @@ export class GameScene extends Phaser.Scene {
   const observer=new ResizeObserver(layout);observer.observe(this.game.canvas);window.addEventListener('resize',layout);layout();
   this.events.once('shutdown',()=>{observer.disconnect();window.removeEventListener('resize',layout);overlay.remove();});
   this.heartsText=new OverlayText(overlay,16,16,22,'');
-  this.fuelBar=this.add.graphics().setDepth(5);
+  // HUD sits above the world mask, while Phaser retains its original pause hit target.
+  const hudRect=(x:number,y:number,w:number,h:number,color:string,radius=0)=>{
+   const el=document.createElement('div');
+   Object.assign(el.style,{position:'absolute',left:x/t.width*100+'%',top:y/t.height*100+'%',width:w/t.width*100+'%',height:h/t.height*100+'%',background:color,borderRadius:'calc(var(--unit) * '+radius+')'});
+   overlay.append(el);return el;
+  };
+  const fuelTrack=hudRect(16,47,88,7,'rgba(71,59,80,.55)',3);
+  this.fuelBar=document.createElement('div');
+  Object.assign(this.fuelBar.style,{height:'100%',width:'100%',borderRadius:'inherit',background:'#b8d88c'});
+  fuelTrack.append(this.fuelBar);
   this.hud=new OverlayText(overlay,240,14,24,'',true,true);
   this.bestText=new OverlayText(overlay,240,44,13,'',true);
   this.hint=new OverlayText(overlay,240,390,24,'Tap to fly',true,true,true);
   this.instruction=new OverlayText(overlay,240,423,14,'Hold for a stronger boost\nMouse or Space also works',true);
-  const pause=this.add.rectangle(440,36,48,48,0x473b50,.55).setDepth(7).setInteractive({useHandCursor:true});
-  this.add.rectangle(435,36,4,17,0xffffff).setDepth(8);
-  this.add.rectangle(445,36,4,17,0xffffff).setDepth(8);
+  const pause=this.add.rectangle(440,36,48,48,0x473b50,0).setDepth(7).setInteractive({useHandCursor:true});
+  hudRect(416,12,48,48,'rgba(71,59,80,.55)');
+  hudRect(433,27.5,4,17,'white');
+  hudRect(443,27.5,4,17,'white');
   pause.on('pointerdown',(_p:unknown,_x:unknown,_y:unknown,event:Phaser.Types.Input.EventData)=>{event.stopPropagation();if(this.state==='playing'){this.release();this.state='paused';this.hint.setText('Paused — tap to resume').setVisible(true);}else if(this.state==='paused'){this.state='playing';this.hint.setVisible(false);this.instruction.setVisible(false);}});
   const down=(p:Phaser.Input.Pointer)=>{if(p.button!==0||this.held!==null)return;this.pointerId=p.id;this.press('pointer');};
   // The decorative margins accept the same input as the active playfield.
@@ -122,8 +134,8 @@ export class GameScene extends Phaser.Scene {
   this.velocity=t.minBoost;this.exhaust=.08+.27*this.player.y/t.height;this.emitDelay=0;this.emitPuff();
  }
  private release(){if(this.held!==null)this.refillDelay=t.fuelRegenDelay;this.burstActive=false;this.held=null;this.holdTime=0;this.pointerId=-1;}
- private place(p:Pair){const a=p.center-t.gap/2,b=p.center+t.gap/2;p.top.setPosition(p.x,0).setSize(t.obstacleWidth,a);p.bottom.setPosition(p.x,b).setSize(t.obstacleWidth,t.height-b);const alpha=Phaser.Math.Clamp(Math.min(p.x+t.obstacleWidth,t.width-p.x)/32,0,1);p.top.setAlpha(alpha);p.bottom.setAlpha(alpha);}
- private refresh(){this.heartsText.setText('♥'.repeat(this.hearts));this.hud.setText(Math.floor(this.distance)+' m');this.bestText.setText('Best: '+Math.floor(this.best)+' m');this.fuelBar.clear();this.fuelBar.fillStyle(0x473b50,.55).fillRoundedRect(16,47,88,7,3);if(this.fuel>0)this.fuelBar.fillStyle(this.fuel<t.fuelMinTap?0xe8a05b:0xb8d88c,1).fillRoundedRect(16,47,88*this.fuel/t.fuelCapacity,7,Math.min(3,44*this.fuel/t.fuelCapacity));}
+ private place(p:Pair){const a=p.center-t.gap/2,b=p.center+t.gap/2;p.top.setPosition(p.x,0).setSize(t.obstacleWidth,a);p.bottom.setPosition(p.x,b).setSize(t.obstacleWidth,t.height-b);}
+ private refresh(){this.heartsText.setText('♥'.repeat(this.hearts));this.hud.setText(Math.floor(this.distance)+' m');this.bestText.setText('Best: '+Math.floor(this.best)+' m');this.fuelBar.style.width=this.fuel/t.fuelCapacity*100+'%';this.fuelBar.style.background=this.fuel<t.fuelMinTap?'#e8a05b':'#b8d88c';}
  private hit(){if(this.immunity>0)return;this.release();this.hearts--;this.immunity=t.invulnerability;if(this.hearts===0){this.state='over';this.best=Math.max(this.best,this.distance);try{localStorage.setItem('alpha.best',String(this.best));}catch{}this.hint.setText('Out of gas!\nTap to retry').setVisible(true);}}
  update(_time:number,delta:number){if(this.state==='ready'){this.animateCharacter(Math.min(delta,50)/1000);return;}if(this.state!=='playing')return;const dt=Math.min(delta,50)/1000;this.immunity=Math.max(0,this.immunity-dt);this.exhaust=Math.max(0,this.exhaust-dt);let powered=0;
  if(this.burstActive&&this.held!==null){
@@ -159,23 +171,23 @@ export class GameScene extends Phaser.Scene {
   const tilt=Phaser.Math.Clamp(this.velocity/25,-16,18);
   const alpha=this.immunity>0?.55:1;
   const stretch=this.burstActive?1.04+Math.sin(this.visualTime*16)*.025:1+Math.sin(this.visualTime*3)*.018;
-  this.character.setPosition(this.player.x,this.player.y+bob).setAngle(tilt).setAlpha(alpha).setDisplaySize(76*stretch,57/stretch);
+  // Cape-only cyclic frames: stable face/body and uniform sprite scale.
+  this.capePhase=(this.capePhase+dt*(this.burstActive?2.6:this.state==='ready'?.85:1.65))%1;
+  this.character.setFrame(Math.floor(this.capePhase*12)).setPosition(this.player.x,this.player.y+bob).setAngle(tilt).setAlpha(alpha).setScale(76 / 368 * stretch);
  }
  private emitPuff(){
   const low=Phaser.Math.Clamp(this.player.y/t.height,0,1);
   const p=this.puffs.find(p=>!p.sprite.visible);
   if(!p)return;
-  p.age=0;p.life=.14+.36*low;p.width=36+38*low;
-  p.sprite.setPosition(this.player.x-22,this.player.y+12).setAngle(-9).setAlpha(1).setDisplaySize(p.width,p.width*126/320).setVisible(true);
-  p.sprite.setAlpha(this.edgeAlpha(p.sprite));
-  this.emitDelay=.065+.025*(1-low);
+  p.age=0;p.life=.14+.36*low;p.width=36+38*low;p.phase=this.visualTime*19;
+  p.sprite.setPosition(this.player.x-22,this.player.y+12).setAngle(-9+5*Math.sin(p.phase)).setAlpha(1).setDisplaySize(p.width*.85,p.width*126/320*.85).setVisible(true);
+  this.emitDelay=.053+.022*(1-low);
  }
- private edgeAlpha(sprite:Phaser.GameObjects.Image){const b=sprite.getBounds();return Phaser.Math.Clamp(Math.min(b.left,b.top,t.width-b.right,t.height-b.bottom)/24,0,1);}
  private animateExhaust(dt:number,speed:number){
   const low=Phaser.Math.Clamp(this.player.y/t.height,0,1);
-  const width=(34+36*low)*(1+Math.sin(this.visualTime*22)*.08);
-  this.exhaustJet.setVisible(this.exhaust>0).setPosition(this.player.x-22,this.player.y+12).setAngle(-9).setDisplaySize(width,width*126/320).setAlpha(Math.min(1,this.exhaust/.07));
-  this.exhaustJet.setAlpha(this.exhaustJet.alpha*this.edgeAlpha(this.exhaustJet));
+  const pulse=this.visualTime*24;
+  const width=(34+36*low)*(1+Math.sin(pulse)*.16);
+  this.exhaustJet.setVisible(this.exhaust>0).setPosition(this.player.x-22,this.player.y+12).setAngle(-9+5*Math.sin(pulse*.75)).setDisplaySize(width,width*126/320*(1+.13*Math.cos(pulse))).setAlpha(Math.min(1,this.exhaust/.07));
   this.emitDelay-=dt;
   if(this.exhaust>0&&this.emitDelay<=0)this.emitPuff();
   for(const p of this.puffs){
@@ -184,9 +196,10 @@ export class GameScene extends Phaser.Scene {
    const age=p.age/p.life;
    if(age>=1){p.sprite.setVisible(false);continue;}
    p.sprite.x-=(speed*.58+24)*dt;
-   p.sprite.y+=25*dt;
-   const width=p.width*(.72+.55*age);
-   p.sprite.setDisplaySize(width,width*126/320).setAlpha(Math.min(1,(1-age)*2.8)*this.edgeAlpha(p.sprite));
+   p.sprite.y+=(18+21*Math.sin(p.phase+age*5))*dt;
+   const width=p.width*(.85+.65*age);
+   const curl=20*Math.sin(p.phase+age*3)*age;
+   p.sprite.setAngle(-9+curl).setDisplaySize(width,width*126/320*(1+.12*Math.sin(p.phase+age*4))).setAlpha(Math.pow(1-age,1.15));
   }
  }
 }

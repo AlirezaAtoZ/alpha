@@ -37,3 +37,13 @@ Actual production-build Chromium captures, not concept boards:
 
 - [Mobile emulation — boost](previews/phase3-mobile.webp)
 - [Desktop — obstacle](previews/phase3-desktop.webp)
+
+## Edge gate and high-DPI scenery refinement
+
+- The playfield canvas now has a fixed spatial alpha gate: 7% of its width at each horizontal edge and 2.5% of its height vertically. Only pixels in those bands fade, not entire obstacle or exhaust sprites. The HUD and its original pause hit target remain independent of the mask.
+- The hero uses the corrected 368 × 221 texture's native aspect ratio at all times, including idle breathing and boost animation (uniform scale instead of squash/stretch). Collision geometry is unchanged.
+- The existing painterly artwork is retained. Offline 3× ESRGAN Slim restoration of the original sunset and roof masters, restrained sharpening, and WebP compression produce 6516 × 2172 and 6516 × 840 textures. These remain raster paintings; SVG embedding would not recover their original detail. The rooftop alpha channel was resized separately.
+- Each layer repeats a single master with alternating CSS reflection, avoiding a double-width texture while preserving the original seamless scroll and 5% / 40% parallax. No ML library or dependency is included in the game.
+- The two scenery files total 960,098 bytes; this trades extra download and decoded image memory for high-DPI clarity. Physical-device frame-rate and memory measurements remain pending.
+- Added a 12-frame cape-only flight atlas (1472 × 663, about 207 KiB) derived from the approved gameplay sprite. The face, hood and body remain in place; the fabric tip oscillates, with a faster cycle during propulsion. The original sprite and icons are retained.
+- Exhaust is animated with a breathing jet and shorter emission interval, expanding puffs that curl and drift, and smooth lifetime opacity. The original altitude-dependent duration, fuel and thrust rules remain unchanged.
