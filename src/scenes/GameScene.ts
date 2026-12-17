@@ -9,28 +9,61 @@ export class GameScene extends Phaser.Scene {
  private trail!: Phaser.GameObjects.Graphics;
  private state: 'ready'|'playing'|'paused'|'over' = 'ready';
  private velocity=0; private distance=0; private hearts:number=t.startingHearts;
+ private held: 'pointer'|'keyboard'|null=null;
+ private holdTime=0;
+ private pointerId=-1;
  private immunity=0; private exhaust=0; private best=0;
  create(){
+  this.cameras.main.setZoom(this.scale.width/t.width).centerOn(t.width/2,t.height/2);
+  this.held=null; this.holdTime=0; this.pointerId=-1;
   this.state='ready'; this.velocity=0; this.distance=0; this.hearts=t.startingHearts; this.immunity=0; this.exhaust=0; this.pairs=[];
   try {this.best=Number(localStorage.getItem('alpha.best'))||0;} catch {this.best=0;}
   this.trail=this.add.graphics();
   for(let i=0;i<3;i++){const top=this.add.rectangle(0,0,t.obstacleWidth,1,0x526b55).setOrigin(0);const bottom=this.add.rectangle(0,0,t.obstacleWidth,1,0x526b55).setOrigin(0);const p={x:540+i*t.spacing,center:320,top,bottom};this.pairs.push(p);this.place(p);}
   this.player=this.add.circle(t.playerX,320,t.playerRadius,0x704831);
   this.hud=this.add.text(12,12,'',{fontSize:'22px',color:'#ffffff'}).setDepth(5);
-  this.hint=this.add.text(240,320,'Tap to fly',{fontSize:'28px',color:'#ffffff',backgroundColor:'#473b50',padding:{x:12,y:8}}).setOrigin(.5).setDepth(6);
+  this.hint=this.add.text(240,320,'Tap, click or Space to fly',{fontSize:'28px',color:'#ffffff',backgroundColor:'#473b50',padding:{x:12,y:8}}).setOrigin(.5).setDepth(6);
   const pause=this.add.text(465,12,'II',{fontSize:'26px',backgroundColor:'#473b50',padding:{x:12,y:5}}).setOrigin(1,0).setDepth(7).setInteractive();
-  pause.on('pointerdown',(_p:unknown,_x:unknown,_y:unknown,event:Phaser.Types.Input.EventData)=>{event.stopPropagation();if(this.state==='playing'){this.state='paused';this.hint.setText('Paused — tap to resume').setVisible(true);}else if(this.state==='paused'){this.state='playing';this.hint.setVisible(false);}});
-  this.input.on('pointerdown',this.tap,this);
-  const hidden=()=>{if(document.hidden&&this.state==='playing'){this.state='paused';this.hint.setText('Paused — tap to resume').setVisible(true);}};
+  pause.on('pointerdown',(_p:unknown,_x:unknown,_y:unknown,event:Phaser.Types.Input.EventData)=>{event.stopPropagation();if(this.state==='playing'){this.release();this.state='paused';this.hint.setText('Paused — tap to resume').setVisible(true);}else if(this.state==='paused'){this.state='playing';this.hint.setVisible(false);}});
+  const down=(p:Phaser.Input.Pointer)=>{if(p.button!==0||this.held!==null)return;this.pointerId=p.id;this.press('pointer');};
+  const up=(p:Phaser.Input.Pointer)=>{if(this.held==='pointer'&&p.id===this.pointerId)this.release();};
+  const keydown=(e:KeyboardEvent)=>{if(e.code!=='Space')return;e.preventDefault();if(!e.repeat)this.press('keyboard');};
+  const keyup=(e:KeyboardEvent)=>{if(e.code==='Space'&&this.held==='keyboard')this.release();};
+  const cancel=()=>{this.release();};
+  const hidden=()=>{if(document.hidden){cancel();if(this.state==='playing'){this.state='paused';this.hint.setText('Paused — tap or Space to resume').setVisible(true);}}};
+  this.input.on('pointerdown',down);
+  this.input.on('pointerup',up);
+  this.input.on('pointerupoutside',up);
+  window.addEventListener('keydown',keydown);
+  window.addEventListener('keyup',keyup);
+  window.addEventListener('blur',cancel);
+  window.addEventListener('pointercancel',cancel);
   document.addEventListener('visibilitychange',hidden);
-  this.events.once('shutdown',()=>{document.removeEventListener('visibilitychange',hidden);this.input.off('pointerdown',this.tap,this);});
+  this.events.once('shutdown',()=>{
+   this.input.off('pointerdown',down);this.input.off('pointerup',up);this.input.off('pointerupoutside',up);
+   window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);
+   window.removeEventListener('blur',cancel);window.removeEventListener('pointercancel',cancel);
+   document.removeEventListener('visibilitychange',hidden);
+  });
   this.refresh();
  }
- private tap(){if(this.state==='over'){this.scene.restart();return;}if(this.state==='paused'){this.state='playing';this.hint.setVisible(false);return;}this.state='playing';this.hint.setVisible(false);this.velocity=t.boost;this.exhaust=.08+.27*this.player.y/t.height;}
+ private press(source:'pointer'|'keyboard'){
+  if(this.held!==null)return;
+  if(this.state==='over'){this.scene.restart();return;}
+  if(this.state==='paused'){this.state='playing';this.hint.setVisible(false);return;}
+  this.state='playing';this.hint.setVisible(false);
+  this.held=source;this.holdTime=0;this.velocity=t.minBoost;this.exhaust=.08+.27*this.player.y/t.height;
+ }
+ private release(){this.held=null;this.holdTime=0;this.pointerId=-1;}
  private place(p:Pair){const a=p.center-t.gap/2,b=p.center+t.gap/2;p.top.setPosition(p.x,0).setSize(t.obstacleWidth,a);p.bottom.setPosition(p.x,b).setSize(t.obstacleWidth,t.height-b);}
  private refresh(){this.hud.setText('♥'.repeat(this.hearts)+'   '+Math.floor(this.distance)+' m   Best '+Math.floor(this.best));}
- private hit(){if(this.immunity>0)return;this.hearts--;this.immunity=t.invulnerability;if(this.hearts===0){this.state='over';this.best=Math.max(this.best,this.distance);try{localStorage.setItem('alpha.best',String(this.best));}catch{}this.hint.setText('Out of gas!\nTap to retry').setVisible(true);}}
- update(_time:number,delta:number){if(this.state!=='playing')return;const dt=Math.min(delta,50)/1000;this.immunity=Math.max(0,this.immunity-dt);this.exhaust=Math.max(0,this.exhaust-dt);this.velocity+=t.gravity*dt;this.player.y+=this.velocity*dt;
+ private hit(){if(this.immunity>0)return;this.release();this.hearts--;this.immunity=t.invulnerability;if(this.hearts===0){this.state='over';this.best=Math.max(this.best,this.distance);try{localStorage.setItem('alpha.best',String(this.best));}catch{}this.hint.setText('Out of gas!\nTap to retry').setVisible(true);}}
+ update(_time:number,delta:number){if(this.state!=='playing')return;const dt=Math.min(delta,50)/1000;this.immunity=Math.max(0,this.immunity-dt);this.exhaust=Math.max(0,this.exhaust-dt);if(this.held!==null&&this.holdTime<t.maxHold){
+  this.holdTime=Math.min(t.maxHold,this.holdTime+dt);
+  this.velocity=Phaser.Math.Linear(t.minBoost,t.boost,this.holdTime/t.maxHold);
+  this.exhaust=.08+.27*this.player.y/t.height;
+ }else{this.velocity+=t.gravity*dt;}
+ this.player.y+=this.velocity*dt;
  if(this.player.y<t.playerRadius){this.player.y=t.playerRadius;this.velocity=0;}
  if(this.player.y>t.height-t.playerRadius){this.hit();this.player.y=t.height/2;this.velocity=0;}
  const speed=t.speed+(t.maxSpeed-t.speed)*Math.min(1,this.distance/t.speedRampDistance);const oldScene=Math.floor(this.distance/t.sceneLength);this.distance+=speed*dt/t.pixelsPerMeter;if(Math.floor(this.distance/t.sceneLength)>oldScene)this.hearts=Math.min(t.maxHearts,this.hearts+1);
