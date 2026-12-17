@@ -1,0 +1,1 @@
+export const tuning = { width:480,height:640,gravity:600,boost:-500,speed:170,maxSpeed:200,gap:296,spacing:320,obstacleWidth:64,playerX:110,playerRadius:18,startingHearts:2,maxHearts:3,invulnerability:2,pixelsPerMeter:10,sceneLength:500,speedRampDistance:2000 } as const;
