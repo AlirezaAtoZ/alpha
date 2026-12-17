@@ -36,6 +36,17 @@ export class GameScene extends Phaser.Scene {
   this.add.rectangle(445,36,4,17,0xffffff).setDepth(8);
   pause.on('pointerdown',(_p:unknown,_x:unknown,_y:unknown,event:Phaser.Types.Input.EventData)=>{event.stopPropagation();if(this.state==='playing'){this.release();this.state='paused';this.hint.setText('Paused — tap to resume').setVisible(true);}else if(this.state==='paused'){this.state='playing';this.hint.setVisible(false);this.instruction.setVisible(false);}});
   const down=(p:Phaser.Input.Pointer)=>{if(p.button!==0||this.held!==null)return;this.pointerId=p.id;this.press('pointer');};
+  // The decorative margins accept the same input as the active playfield.
+  // Canvas presses remain handled by Phaser so pause controls never trigger flight.
+  const marginDown=(e:PointerEvent)=>{
+   if(e.target===this.game.canvas||e.button!==0||!e.isPrimary||this.held!==null)return;
+   e.preventDefault();
+   this.pointerId=-2;
+   this.press('pointer');
+  };
+  const marginUp=(e:PointerEvent)=>{
+   if(e.isPrimary&&this.held==='pointer'&&this.pointerId===-2)this.release();
+  };
   const up=(p:Phaser.Input.Pointer)=>{if(this.held==='pointer'&&p.id===this.pointerId)this.release();};
   const keydown=(e:KeyboardEvent)=>{if(e.code!=='Space')return;e.preventDefault();if(!e.repeat)this.press('keyboard');};
   const keyup=(e:KeyboardEvent)=>{if(e.code==='Space'&&this.held==='keyboard')this.release();};
@@ -44,6 +55,8 @@ export class GameScene extends Phaser.Scene {
   this.input.on('pointerdown',down);
   this.input.on('pointerup',up);
   this.input.on('pointerupoutside',up);
+  document.addEventListener('pointerdown',marginDown);
+  window.addEventListener('pointerup',marginUp);
   window.addEventListener('keydown',keydown);
   window.addEventListener('keyup',keyup);
   window.addEventListener('blur',cancel);
@@ -51,6 +64,8 @@ export class GameScene extends Phaser.Scene {
   document.addEventListener('visibilitychange',hidden);
   this.events.once('shutdown',()=>{
    this.input.off('pointerdown',down);this.input.off('pointerup',up);this.input.off('pointerupoutside',up);
+   document.removeEventListener('pointerdown',marginDown);
+   window.removeEventListener('pointerup',marginUp);
    window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);
    window.removeEventListener('blur',cancel);window.removeEventListener('pointercancel',cancel);
    document.removeEventListener('visibilitychange',hidden);
