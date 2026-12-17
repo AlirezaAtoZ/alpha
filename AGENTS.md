@@ -10,5 +10,5 @@ Read docs/GAME_DESIGN.md, docs/TECHNICAL_DESIGN.md and docs/DESIGN_REFERENCES.md
 - Keep local persistence resilient and offline gameplay self-contained. Verify mobile input, scaling, pause/resume, retry, collision recovery, reachable gaps and score persistence. Test PWA install/offline when implemented.
 - Report what changed, tests actually run, known limitations and any provisional decisions. Never claim untested performance or compatibility.
 
-Next milestone: review the Phase 3 painterly raster visual rework in draft PR #3 against the original reference boards; see docs/PHASE_3_VISUALS.md. Do not merge before visual approval. Preserve the Phase 2 mechanics.
+Phase 3 approved and merged in PR #3; see docs/PHASE_3_VISUALS.md. Next milestone: Phase 4 scoring, sound and menus. Preserve the approved Phase 2 mechanics and Phase 3 artwork. GitHub Pages is the preview deployment target; PWA installation and offline support remain Phase 5.
 

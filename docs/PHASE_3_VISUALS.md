@@ -1,6 +1,6 @@
 # Phase 3 — painterly visual rework
 
-Draft for visual approval. The original reference boards in this repository remain authoritative and unchanged. Generated derivatives use the project-source WebP copies of REF_01–05 supplied by the user; these are not replacements for the reference boards.
+Approved and merged in PR #3. The original reference boards in this repository remain authoritative and unchanged. Generated derivatives use the project-source WebP copies of REF_01–05 supplied by the user; these are not replacements for the reference boards.
 
 ## Assets
 
@@ -29,7 +29,7 @@ The hero uses one full cape/body sprite, with animated tilt, idle bob and subtle
 
 ## Verification
 
-`npm install` and `npm run build` succeeded (Phaser's existing large JS bundle warning remains). The produced WebP files are about 446 KiB total (456,828 bytes). Headless Chromium checks include iPhone-sized 393×852 CSS viewport at DPR 3 and desktop 1280×800, all asset loads, margin touch input (emulated) and desktop mouse input, moving scenery, pause/resume, game-over best distance persisted, and screenshots of startup, boost and stone obstacles. Physical iOS/Android testing, sustained FPS measurements, independent cape/blink keyframes, and user visual approval remain pending. Do not merge the draft before approval.
+`npm install` and `npm run build` succeeded (Phaser's existing large JS bundle warning remains). The produced WebP files are about 446 KiB total (456,828 bytes). Headless Chromium checks include iPhone-sized 393×852 CSS viewport at DPR 3 and desktop 1280×800, all asset loads, margin touch input (emulated) and desktop mouse input, moving scenery, pause/resume, game-over best distance persisted, and screenshots of startup, boost and stone obstacles. Physical iOS/Android testing, sustained FPS measurements and independent blink keyframes remain pending. The cape keyframes are implemented in the refinement below.
 
 ## Preview captures
 
