@@ -40,7 +40,7 @@ Actual production-build Chromium captures, not concept boards:
 
 ## Edge gate and high-DPI scenery refinement
 
-- The playfield canvas now has a fixed spatial alpha gate: 7% of its width at each horizontal edge and 2.5% of its height vertically. Only pixels in those bands fade, not entire obstacle or exhaust sprites. The HUD and its original pause hit target remain independent of the mask.
+- The original inner edge gate has been replaced by an **external-only** visual bleed: 34 logical px horizontally and 16 vertically outside the fixed 480 × 640 playfield. All active-frame pixels stay opaque. The extra canvas is clipped by the safe-area container, so a width-fitted phone has no side fade. The HUD stays aligned to the logical frame and the Phaser pause target retains its position. Stone columns extend into the vertical bleed and recycle only after leaving the horizontal bleed; collisions and tuning remain unchanged. The entire screen still accepts flight input.
 - The hero uses the corrected 368 × 221 texture's native aspect ratio at all times, including idle breathing and boost animation (uniform scale instead of squash/stretch). Collision geometry is unchanged.
 - The existing painterly artwork is retained. Offline 3× ESRGAN Slim restoration of the original sunset and roof masters, restrained sharpening, and WebP compression produce 6516 × 2172 and 6516 × 840 textures. These remain raster paintings; SVG embedding would not recover their original detail. The rooftop alpha channel was resized separately.
 - Each layer repeats a single master with alternating CSS reflection, avoiding a double-width texture while preserving the original seamless scroll and 5% / 40% parallax. No ML library or dependency is included in the game.

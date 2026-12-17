@@ -33,3 +33,8 @@ Idle breathing/blink, boost, cape flutter, fall, low-altitude exhaust, collision
 
 ## Acceptance for first playable prototype
 Responsive playfield, reliable tap control, reachable obstacle gaps, two starting hearts/three maximum, distance scoring, gradual speed increase, scene recovery, basic pause/retry and local best. Use placeholders before final art. Test casual difficulty on phones before committing parameters.
+
+
+## Approved edge transition
+
+Visual entry and exit fading occurs exclusively outside the 3:4 active playfield, in the decorative margins when available. When the playfield fits either screen dimension, its corresponding edges remain fully opaque. The fade does not affect collision geometry or input.

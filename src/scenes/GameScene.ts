@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { tuning as t } from '../config';
 import { Scenery } from './scenery';
+import { bleedX, bleedY, fittedFrame, renderWidth, renderHeight } from '../layout';
 class OverlayText {
  private el=document.createElement('div');
  constructor(parent:HTMLElement,x:number,y:number,size:number,value:string,center=false,bold=false,middle=false){
@@ -43,7 +44,7 @@ export class GameScene extends Phaser.Scene {
  private pointerId=-1;
  private immunity=0; private exhaust=0; private best=0;
  create(){
-  this.cameras.main.setZoom(this.scale.width/t.width).centerOn(t.width/2,t.height/2);
+  this.cameras.main.setZoom(this.scale.width/renderWidth).centerOn(t.width/2,t.height/2);
   this.held=null; this.holdTime=0; this.pointerId=-1;
   this.fuel=t.fuelCapacity; this.fuelSpent=0; this.refillDelay=0; this.burstActive=false;
   this.state='ready'; this.velocity=0; this.distance=0; this.hearts=t.startingHearts; this.immunity=0; this.exhaust=0; this.pairs=[];
@@ -61,8 +62,19 @@ export class GameScene extends Phaser.Scene {
   const overlay=document.createElement('div');
   Object.assign(overlay.style,{position:'fixed',pointerEvents:'none',zIndex:'10',color:'white',fontFamily:'Arial, sans-serif',textShadow:'0 1px 3px #33263e, 0 0 2px #33263e'});
   document.body.append(overlay);
-  const layout=()=>{const r=this.game.canvas.getBoundingClientRect();Object.assign(overlay.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});overlay.style.setProperty('--unit',r.width/t.width+'px');};
-  const observer=new ResizeObserver(layout);observer.observe(this.game.canvas);window.addEventListener('resize',layout);layout();
+  const parent=document.getElementById('game')!;
+  const canvas=this.game.canvas;
+  canvas.style.setProperty('--bleed-x',bleedX/renderWidth*100+'%');
+  canvas.style.setProperty('--bleed-y',bleedY/renderHeight*100+'%');
+  const layout=()=>{
+   const r=fittedFrame(parent);
+   Object.assign(canvas.style,{width:renderWidth*r.scale+'px',height:renderHeight*r.scale+'px'});
+   // Refresh Phaser's input transform after setting the CSS canvas size.
+   this.scale.refresh();
+   Object.assign(overlay.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
+   overlay.style.setProperty('--unit',r.scale+'px');
+  };
+  const observer=new ResizeObserver(layout);observer.observe(parent);window.addEventListener('resize',layout);layout();
   this.events.once('shutdown',()=>{observer.disconnect();window.removeEventListener('resize',layout);overlay.remove();});
   this.heartsText=new OverlayText(overlay,16,16,22,'');
   // HUD sits above the world mask, while Phaser retains its original pause hit target.
@@ -134,7 +146,7 @@ export class GameScene extends Phaser.Scene {
   this.velocity=t.minBoost;this.exhaust=.08+.27*this.player.y/t.height;this.emitDelay=0;this.emitPuff();
  }
  private release(){if(this.held!==null)this.refillDelay=t.fuelRegenDelay;this.burstActive=false;this.held=null;this.holdTime=0;this.pointerId=-1;}
- private place(p:Pair){const a=p.center-t.gap/2,b=p.center+t.gap/2;p.top.setPosition(p.x,0).setSize(t.obstacleWidth,a);p.bottom.setPosition(p.x,b).setSize(t.obstacleWidth,t.height-b);}
+ private place(p:Pair){const a=p.center-t.gap/2,b=p.center+t.gap/2;p.top.setPosition(p.x,-bleedY).setSize(t.obstacleWidth,a+bleedY);p.bottom.setPosition(p.x,b).setSize(t.obstacleWidth,t.height-b+bleedY);}
  private refresh(){this.heartsText.setText('♥'.repeat(this.hearts));this.hud.setText(Math.floor(this.distance)+' m');this.bestText.setText('Best: '+Math.floor(this.best)+' m');this.fuelBar.style.width=this.fuel/t.fuelCapacity*100+'%';this.fuelBar.style.background=this.fuel<t.fuelMinTap?'#e8a05b':'#b8d88c';}
  private hit(){if(this.immunity>0)return;this.release();this.hearts--;this.immunity=t.invulnerability;if(this.hearts===0){this.state='over';this.best=Math.max(this.best,this.distance);try{localStorage.setItem('alpha.best',String(this.best));}catch{}this.hint.setText('Out of gas!\nTap to retry').setVisible(true);}}
  update(_time:number,delta:number){if(this.state==='ready'){this.animateCharacter(Math.min(delta,50)/1000);return;}if(this.state!=='playing')return;const dt=Math.min(delta,50)/1000;this.immunity=Math.max(0,this.immunity-dt);this.exhaust=Math.max(0,this.exhaust-dt);let powered=0;
@@ -162,7 +174,7 @@ export class GameScene extends Phaser.Scene {
  if(this.player.y<t.playerRadius){this.player.y=t.playerRadius;this.velocity=0;}
  if(this.player.y>t.height-t.playerRadius){this.hit();this.player.y=t.height/2;this.velocity=0;}
  const speed=t.speed+(t.maxSpeed-t.speed)*Math.min(1,this.distance/t.speedRampDistance);this.scenery.advance(speed*dt);const oldScene=Math.floor(this.distance/t.sceneLength);this.distance+=speed*dt/t.pixelsPerMeter;if(Math.floor(this.distance/t.sceneLength)>oldScene)this.hearts=Math.min(t.maxHearts,this.hearts+1);
- for(const p of this.pairs){p.x-=speed*dt;if(p.x+t.obstacleWidth<0){const last=this.pairs.reduce((a,b)=>a.x>b.x?a:b);p.x=last.x+t.spacing;p.center=Phaser.Math.Clamp(last.center+Phaser.Math.Between(-70,70),190,450);}this.place(p);if(p.x<t.playerX+t.playerRadius&&p.x+t.obstacleWidth>t.playerX-t.playerRadius&&Math.abs(this.player.y-p.center)>t.gap/2-t.playerRadius){this.hit();if(this.state==='playing'&&this.immunity===t.invulnerability){this.player.y=p.center;this.velocity=0;}}}
+ for(const p of this.pairs){p.x-=speed*dt;if(p.x+t.obstacleWidth < -bleedX){const last=this.pairs.reduce((a,b)=>a.x>b.x?a:b);p.x=last.x+t.spacing;p.center=Phaser.Math.Clamp(last.center+Phaser.Math.Between(-70,70),190,450);}this.place(p);if(p.x<t.playerX+t.playerRadius&&p.x+t.obstacleWidth>t.playerX-t.playerRadius&&Math.abs(this.player.y-p.center)>t.gap/2-t.playerRadius){this.hit();if(this.state==='playing'&&this.immunity===t.invulnerability){this.player.y=p.center;this.velocity=0;}}}
  this.animateCharacter(dt);this.animateExhaust(dt,speed);this.refresh();
  }
  private animateCharacter(dt:number){
