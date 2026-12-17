@@ -1,0 +1,40 @@
+import Phaser from 'phaser';
+import { tuning as t } from '../config';
+type Pair = {x:number; center:number; top:Phaser.GameObjects.Rectangle; bottom:Phaser.GameObjects.Rectangle};
+export class GameScene extends Phaser.Scene {
+ private player!: Phaser.GameObjects.Arc;
+ private pairs: Pair[] = [];
+ private hud!: Phaser.GameObjects.Text;
+ private hint!: Phaser.GameObjects.Text;
+ private trail!: Phaser.GameObjects.Graphics;
+ private state: 'ready'|'playing'|'paused'|'over' = 'ready';
+ private velocity=0; private distance=0; private hearts:number=t.startingHearts;
+ private immunity=0; private exhaust=0; private best=0;
+ create(){
+  this.state='ready'; this.velocity=0; this.distance=0; this.hearts=t.startingHearts; this.immunity=0; this.exhaust=0; this.pairs=[];
+  try {this.best=Number(localStorage.getItem('alpha.best'))||0;} catch {this.best=0;}
+  this.trail=this.add.graphics();
+  for(let i=0;i<3;i++){const top=this.add.rectangle(0,0,t.obstacleWidth,1,0x526b55).setOrigin(0);const bottom=this.add.rectangle(0,0,t.obstacleWidth,1,0x526b55).setOrigin(0);const p={x:540+i*t.spacing,center:320,top,bottom};this.pairs.push(p);this.place(p);}
+  this.player=this.add.circle(t.playerX,320,t.playerRadius,0x704831);
+  this.hud=this.add.text(12,12,'',{fontSize:'22px',color:'#ffffff'}).setDepth(5);
+  this.hint=this.add.text(240,320,'Tap to fly',{fontSize:'28px',color:'#ffffff',backgroundColor:'#473b50',padding:{x:12,y:8}}).setOrigin(.5).setDepth(6);
+  const pause=this.add.text(465,12,'II',{fontSize:'26px',backgroundColor:'#473b50',padding:{x:12,y:5}}).setOrigin(1,0).setDepth(7).setInteractive();
+  pause.on('pointerdown',(_p:unknown,_x:unknown,_y:unknown,event:Phaser.Types.Input.EventData)=>{event.stopPropagation();if(this.state==='playing'){this.state='paused';this.hint.setText('Paused — tap to resume').setVisible(true);}else if(this.state==='paused'){this.state='playing';this.hint.setVisible(false);}});
+  this.input.on('pointerdown',this.tap,this);
+  const hidden=()=>{if(document.hidden&&this.state==='playing'){this.state='paused';this.hint.setText('Paused — tap to resume').setVisible(true);}};
+  document.addEventListener('visibilitychange',hidden);
+  this.events.once('shutdown',()=>{document.removeEventListener('visibilitychange',hidden);this.input.off('pointerdown',this.tap,this);});
+  this.refresh();
+ }
+ private tap(){if(this.state==='over'){this.scene.restart();return;}if(this.state==='paused'){this.state='playing';this.hint.setVisible(false);return;}this.state='playing';this.hint.setVisible(false);this.velocity=t.boost;this.exhaust=.08+.27*this.player.y/t.height;}
+ private place(p:Pair){const a=p.center-t.gap/2,b=p.center+t.gap/2;p.top.setPosition(p.x,0).setSize(t.obstacleWidth,a);p.bottom.setPosition(p.x,b).setSize(t.obstacleWidth,t.height-b);}
+ private refresh(){this.hud.setText('♥'.repeat(this.hearts)+'   '+Math.floor(this.distance)+' m   Best '+Math.floor(this.best));}
+ private hit(){if(this.immunity>0)return;this.hearts--;this.immunity=t.invulnerability;if(this.hearts===0){this.state='over';this.best=Math.max(this.best,this.distance);try{localStorage.setItem('alpha.best',String(this.best));}catch{}this.hint.setText('Out of gas!\nTap to retry').setVisible(true);}}
+ update(_time:number,delta:number){if(this.state!=='playing')return;const dt=Math.min(delta,50)/1000;this.immunity=Math.max(0,this.immunity-dt);this.exhaust=Math.max(0,this.exhaust-dt);this.velocity+=t.gravity*dt;this.player.y+=this.velocity*dt;
+ if(this.player.y<t.playerRadius){this.player.y=t.playerRadius;this.velocity=0;}
+ if(this.player.y>t.height-t.playerRadius){this.hit();this.player.y=t.height/2;this.velocity=0;}
+ const speed=t.speed+(t.maxSpeed-t.speed)*Math.min(1,this.distance/t.speedRampDistance);const oldScene=Math.floor(this.distance/t.sceneLength);this.distance+=speed*dt/t.pixelsPerMeter;if(Math.floor(this.distance/t.sceneLength)>oldScene)this.hearts=Math.min(t.maxHearts,this.hearts+1);
+ for(const p of this.pairs){p.x-=speed*dt;if(p.x+t.obstacleWidth<0){const last=this.pairs.reduce((a,b)=>a.x>b.x?a:b);p.x=last.x+t.spacing;p.center=Phaser.Math.Clamp(last.center+Phaser.Math.Between(-70,70),190,450);}this.place(p);if(p.x<t.playerX+t.playerRadius&&p.x+t.obstacleWidth>t.playerX-t.playerRadius&&Math.abs(this.player.y-p.center)>t.gap/2-t.playerRadius){this.hit();if(this.state==='playing'&&this.immunity===t.invulnerability){this.player.y=p.center;this.velocity=0;}}}
+ this.player.setAlpha(this.immunity>0?.55:1);this.trail.clear();if(this.exhaust>0){this.trail.fillStyle(0xb8c58c,.65);for(let i=0;i<4;i++)this.trail.fillCircle(t.playerX-20-i*9,this.player.y+i*5,5+i*2);}this.refresh();
+ }
+}
