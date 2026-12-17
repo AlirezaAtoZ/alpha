@@ -9,8 +9,10 @@
 - Fixed 3:4 active playfield fitted inside the display; surrounding space continues the background.
 - Approved scenery direction: painterly atmospheric sunset city, mountains, rooftops, warm light; environmental obstacles instead of generic pipes. See DESIGN_REFERENCES.md.
 
+- Approved: variable-duration flight via touch anywhere on the screen, mouse or Space; one-second maximum burst. Regenerating gas tank: 100% capacity and starting fuel, 10% minimum tap cost, 100% per second, 200 ms delay after release and 1.5 s full refill. Partial fuel usable once minimum tap cost is available; no automatic restart while held. Empty fuel causes no direct damage. Thin fuel bar beneath hearts. Values accepted for prototype, subject to playtesting.
+
 ## Proposed prototype rules (not final)
-- One tap sets upward velocity immediately; gravity pulls downward. Altitude changes exhaust visuals only, not physics. Upper area: short puff; middle: longer puff; lower: continuous trail during boost. Merge repeated emissions. Cape and exhaust are non-collidable.
+- A press starts upward velocity immediately and increases it during the hold, subject to fuel; gravity pulls downward after propulsion. Altitude changes exhaust visuals only, not physics. Upper area: short puff; middle: longer puff; lower: continuous trail during boost. Merge repeated emissions. Cape and exhaust are non-collidable.
 - Fixed obstacle gaps with randomized reachable heights. Start with mossy stone structures. No moving hazards initially.
 - Lose one heart per collision, with two seconds of invulnerability; recover safely from ground collision; upper boundary does not damage. Zero hearts ends run. Ensure recovery cannot immediately cause another unavoidable collision.
 - Heart at scene start: easy collectible or automatic grant; decide after testing. Cap health at three.
