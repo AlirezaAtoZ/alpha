@@ -14,11 +14,17 @@ export class GameScene extends Phaser.Scene {
  private velocity=0; private distance=0; private hearts:number=t.startingHearts;
  private held: 'pointer'|'keyboard'|null=null;
  private holdTime=0;
+ private fuel:number=t.fuelCapacity;
+ private fuelSpent=0;
+ private refillDelay=0;
+ private burstActive=false;
+ private fuelBar!: Phaser.GameObjects.Graphics;
  private pointerId=-1;
  private immunity=0; private exhaust=0; private best=0;
  create(){
   this.cameras.main.setZoom(this.scale.width/t.width).centerOn(t.width/2,t.height/2);
   this.held=null; this.holdTime=0; this.pointerId=-1;
+  this.fuel=t.fuelCapacity; this.fuelSpent=0; this.refillDelay=0; this.burstActive=false;
   this.state='ready'; this.velocity=0; this.distance=0; this.hearts=t.startingHearts; this.immunity=0; this.exhaust=0; this.pairs=[];
   try {this.best=Number(localStorage.getItem('alpha.best'))||0;} catch {this.best=0;}
   this.trail=this.add.graphics();
@@ -27,6 +33,7 @@ export class GameScene extends Phaser.Scene {
   const resolution=this.scale.width/t.width;
   const style={fontFamily:'Arial, sans-serif',color:'#ffffff',resolution};
   this.heartsText=this.add.text(16,16,'',{...style,fontSize:'22px'}).setDepth(5);
+  this.fuelBar=this.add.graphics().setDepth(5);
   this.hud=this.add.text(240,14,'',{...style,fontSize:'24px',fontStyle:'bold'}).setOrigin(.5,0).setDepth(5);
   this.bestText=this.add.text(240,44,'',{...style,fontSize:'13px'}).setOrigin(.5,0).setDepth(5);
   this.hint=this.add.text(240,390,'Tap to fly',{...style,fontSize:'24px',fontStyle:'bold',align:'center',wordWrap:{width:360}}).setOrigin(.5).setDepth(6);
@@ -77,18 +84,38 @@ export class GameScene extends Phaser.Scene {
   if(this.state==='over'){this.scene.restart();return;}
   if(this.state==='paused'){this.state='playing';this.hint.setVisible(false);this.instruction.setVisible(false);return;}
   this.state='playing';this.hint.setVisible(false);this.instruction.setVisible(false);
-  this.held=source;this.holdTime=0;this.velocity=t.minBoost;this.exhaust=.08+.27*this.player.y/t.height;
+  this.held=source;this.holdTime=0;this.fuelSpent=0;
+  // Require the minimum tap cost; a held empty tank cannot restart itself.
+  if(this.fuel<t.fuelMinTap)return;
+  this.fuel-=t.fuelMinTap;this.fuelSpent=t.fuelMinTap;this.burstActive=true;
+  this.velocity=t.minBoost;this.exhaust=.08+.27*this.player.y/t.height;
  }
- private release(){this.held=null;this.holdTime=0;this.pointerId=-1;}
+ private release(){if(this.held!==null)this.refillDelay=t.fuelRegenDelay;this.burstActive=false;this.held=null;this.holdTime=0;this.pointerId=-1;}
  private place(p:Pair){const a=p.center-t.gap/2,b=p.center+t.gap/2;p.top.setPosition(p.x,0).setSize(t.obstacleWidth,a);p.bottom.setPosition(p.x,b).setSize(t.obstacleWidth,t.height-b);}
- private refresh(){this.heartsText.setText('♥'.repeat(this.hearts));this.hud.setText(Math.floor(this.distance)+' m');this.bestText.setText('Best: '+Math.floor(this.best)+' m');}
+ private refresh(){this.heartsText.setText('♥'.repeat(this.hearts));this.hud.setText(Math.floor(this.distance)+' m');this.bestText.setText('Best: '+Math.floor(this.best)+' m');this.fuelBar.clear();this.fuelBar.fillStyle(0x473b50,.55).fillRoundedRect(16,47,88,7,3);if(this.fuel>0)this.fuelBar.fillStyle(this.fuel<t.fuelMinTap?0xe8a05b:0xb8d88c,1).fillRoundedRect(16,47,88*this.fuel/t.fuelCapacity,7,Math.min(3,44*this.fuel/t.fuelCapacity));}
  private hit(){if(this.immunity>0)return;this.release();this.hearts--;this.immunity=t.invulnerability;if(this.hearts===0){this.state='over';this.best=Math.max(this.best,this.distance);try{localStorage.setItem('alpha.best',String(this.best));}catch{}this.hint.setText('Out of gas!\nTap to retry').setVisible(true);}}
- update(_time:number,delta:number){if(this.state!=='playing')return;const dt=Math.min(delta,50)/1000;this.immunity=Math.max(0,this.immunity-dt);this.exhaust=Math.max(0,this.exhaust-dt);if(this.held!==null&&this.holdTime<t.maxHold){
-  this.holdTime=Math.min(t.maxHold,this.holdTime+dt);
-  this.velocity=Phaser.Math.Linear(t.minBoost,t.boost,this.holdTime/t.maxHold);
-  this.exhaust=.08+.27*this.player.y/t.height;
- }else{this.velocity+=t.gravity*dt;}
- this.player.y+=this.velocity*dt;
+ update(_time:number,delta:number){if(this.state!=='playing')return;const dt=Math.min(delta,50)/1000;this.immunity=Math.max(0,this.immunity-dt);this.exhaust=Math.max(0,this.exhaust-dt);let powered=0;
+ if(this.burstActive&&this.held!==null){
+  const affordable=(this.fuelSpent+this.fuel)/t.fuelPerSecond;
+  const next=Math.min(t.maxHold,this.holdTime+dt,affordable);
+  powered=Math.max(0,next-this.holdTime);
+  this.holdTime=next;
+  const cost=Math.max(0,next*t.fuelPerSecond-this.fuelSpent);
+  this.fuel=Math.max(0,this.fuel-cost);this.fuelSpent+=cost;
+  if(powered>0){
+   this.velocity=Phaser.Math.Linear(t.minBoost,t.boost,next/t.maxHold);
+   this.player.y+=this.velocity*powered;
+   this.exhaust=.08+.27*this.player.y/t.height;
+  }
+  if(next>=t.maxHold-1e-9||next>=affordable-1e-9)this.burstActive=false;
+ }
+ const falling=dt-powered;
+ this.velocity+=t.gravity*falling;this.player.y+=this.velocity*falling;
+ if(this.held===null){
+  const recovery=Math.max(0,dt-this.refillDelay);
+  this.refillDelay=Math.max(0,this.refillDelay-dt);
+  this.fuel=Math.min(t.fuelCapacity,this.fuel+recovery*t.fuelCapacity/t.fuelRefillTime);
+ }
  if(this.player.y<t.playerRadius){this.player.y=t.playerRadius;this.velocity=0;}
  if(this.player.y>t.height-t.playerRadius){this.hit();this.player.y=t.height/2;this.velocity=0;}
  const speed=t.speed+(t.maxSpeed-t.speed)*Math.min(1,this.distance/t.speedRampDistance);const oldScene=Math.floor(this.distance/t.sceneLength);this.distance+=speed*dt/t.pixelsPerMeter;if(Math.floor(this.distance/t.sceneLength)>oldScene)this.hearts=Math.min(t.maxHearts,this.hearts+1);
