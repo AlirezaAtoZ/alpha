@@ -16,3 +16,6 @@ The menu proposal was rendered inline in chat, not as a standalone generated ima
 
 ## Asset production rules
 Use REF_01 for character appearance, REF_05/04 for scenery, REF_02/03 for exhaust. Maintain a readable silhouette at gameplay scale; separate cape and exhaust from collision geometry. Produce transparent sprites and seamless parallax layers later. Do not interpret concept boards as sprite atlases. Do not introduce skins, monetization or new mechanics based solely on concept art.
+
+## Approved prototype updates (text only)
+Variable-duration flight, full-screen input and regenerating gas tank are approved; see GAME_DESIGN.md and TECHNICAL_DESIGN.md. Original artwork remains unchanged.
