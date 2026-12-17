@@ -3,6 +3,13 @@ import { tuning as t } from '../config';
 type Pair = {x:number; center:number; top:Phaser.GameObjects.Rectangle; bottom:Phaser.GameObjects.Rectangle};
 export class GameScene extends Phaser.Scene {
  private player!: Phaser.GameObjects.Arc;
+ private character!: Phaser.GameObjects.Image;
+ private cape!: Phaser.GameObjects.Image;
+ private visualTime=0;
+ preload(){
+  this.load.svg('alpha-character','assets/character.svg',{width:192,height:192});
+  this.load.svg('alpha-cape','assets/cape.svg',{width:200,height:128});
+ }
  private pairs: Pair[] = [];
  private hud!: Phaser.GameObjects.Text;
  private heartsText!: Phaser.GameObjects.Text;
@@ -30,6 +37,10 @@ export class GameScene extends Phaser.Scene {
   this.trail=this.add.graphics();
   for(let i=0;i<3;i++){const top=this.add.rectangle(0,0,t.obstacleWidth,1,0x526b55).setOrigin(0);const bottom=this.add.rectangle(0,0,t.obstacleWidth,1,0x526b55).setOrigin(0);const p={x:540+i*t.spacing,center:320,top,bottom};this.pairs.push(p);this.place(p);}
   this.player=this.add.circle(t.playerX,320,t.playerRadius,0x704831);
+  this.player.setVisible(false);
+  this.visualTime=0;
+  this.cape=this.add.image(t.playerX-12,320,'alpha-cape').setOrigin(.94,.45).setDisplaySize(42,27).setDepth(2);
+  this.character=this.add.image(t.playerX,320,'alpha-character').setOrigin(.56,.48).setDisplaySize(49,49).setDepth(3);
   const resolution=this.scale.width/t.width;
   const style={fontFamily:'Arial, sans-serif',color:'#ffffff',resolution};
   this.heartsText=this.add.text(16,16,'',{...style,fontSize:'22px'}).setDepth(5);
@@ -94,7 +105,7 @@ export class GameScene extends Phaser.Scene {
  private place(p:Pair){const a=p.center-t.gap/2,b=p.center+t.gap/2;p.top.setPosition(p.x,0).setSize(t.obstacleWidth,a);p.bottom.setPosition(p.x,b).setSize(t.obstacleWidth,t.height-b);}
  private refresh(){this.heartsText.setText('♥'.repeat(this.hearts));this.hud.setText(Math.floor(this.distance)+' m');this.bestText.setText('Best: '+Math.floor(this.best)+' m');this.fuelBar.clear();this.fuelBar.fillStyle(0x473b50,.55).fillRoundedRect(16,47,88,7,3);if(this.fuel>0)this.fuelBar.fillStyle(this.fuel<t.fuelMinTap?0xe8a05b:0xb8d88c,1).fillRoundedRect(16,47,88*this.fuel/t.fuelCapacity,7,Math.min(3,44*this.fuel/t.fuelCapacity));}
  private hit(){if(this.immunity>0)return;this.release();this.hearts--;this.immunity=t.invulnerability;if(this.hearts===0){this.state='over';this.best=Math.max(this.best,this.distance);try{localStorage.setItem('alpha.best',String(this.best));}catch{}this.hint.setText('Out of gas!\nTap to retry').setVisible(true);}}
- update(_time:number,delta:number){if(this.state!=='playing')return;const dt=Math.min(delta,50)/1000;this.immunity=Math.max(0,this.immunity-dt);this.exhaust=Math.max(0,this.exhaust-dt);let powered=0;
+ update(_time:number,delta:number){if(this.state==='ready'){this.animateCharacter(Math.min(delta,50)/1000);return;}if(this.state!=='playing')return;const dt=Math.min(delta,50)/1000;this.immunity=Math.max(0,this.immunity-dt);this.exhaust=Math.max(0,this.exhaust-dt);let powered=0;
  if(this.burstActive&&this.held!==null){
   const affordable=(this.fuelSpent+this.fuel)/t.fuelPerSecond;
   const next=Math.min(t.maxHold,this.holdTime+dt,affordable);
@@ -120,6 +131,14 @@ export class GameScene extends Phaser.Scene {
  if(this.player.y>t.height-t.playerRadius){this.hit();this.player.y=t.height/2;this.velocity=0;}
  const speed=t.speed+(t.maxSpeed-t.speed)*Math.min(1,this.distance/t.speedRampDistance);const oldScene=Math.floor(this.distance/t.sceneLength);this.distance+=speed*dt/t.pixelsPerMeter;if(Math.floor(this.distance/t.sceneLength)>oldScene)this.hearts=Math.min(t.maxHearts,this.hearts+1);
  for(const p of this.pairs){p.x-=speed*dt;if(p.x+t.obstacleWidth<0){const last=this.pairs.reduce((a,b)=>a.x>b.x?a:b);p.x=last.x+t.spacing;p.center=Phaser.Math.Clamp(last.center+Phaser.Math.Between(-70,70),190,450);}this.place(p);if(p.x<t.playerX+t.playerRadius&&p.x+t.obstacleWidth>t.playerX-t.playerRadius&&Math.abs(this.player.y-p.center)>t.gap/2-t.playerRadius){this.hit();if(this.state==='playing'&&this.immunity===t.invulnerability){this.player.y=p.center;this.velocity=0;}}}
- this.player.setAlpha(this.immunity>0?.55:1);this.trail.clear();if(this.exhaust>0){this.trail.fillStyle(0xb8c58c,.65);for(let i=0;i<4;i++)this.trail.fillCircle(t.playerX-20-i*9,this.player.y+i*5,5+i*2);}this.refresh();
+ this.animateCharacter(dt);this.trail.clear();if(this.exhaust>0){const low=this.player.y/t.height;const count=3+Math.floor(low*4);for(let i=0;i<count;i++){const x=t.playerX-25-i*8,y=this.player.y+9+i*3;const radius=4+i*1.3;this.trail.fillStyle(0xe7a65e,.55);this.trail.fillCircle(x,y,radius);this.trail.fillStyle(0xffe2a3,.8);this.trail.fillCircle(x-1,y-2,radius*.75);}}this.refresh();
+ }
+ private animateCharacter(dt:number){
+  this.visualTime+=dt;
+  const bob=this.state==='ready'?Math.sin(this.visualTime*3)*3:0;
+  const tilt=Phaser.Math.Clamp(this.velocity/25,-16,18);
+  const alpha=this.immunity>0?.55:1;
+  this.character.setPosition(this.player.x,this.player.y+bob).setAngle(tilt).setAlpha(alpha);
+  this.cape.setPosition(this.player.x-12,this.player.y+bob-3).setAngle(tilt+Math.sin(this.visualTime*(this.burstActive?15:8))*10).setAlpha(alpha);
  }
 }
