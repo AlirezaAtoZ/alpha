@@ -11,4 +11,5 @@ A lightweight, touch-first 2D mobile flying game, planned as an offline-capable 
 
 ## Status
 
-Phase 2 prototype merged and Android-tested by the user. Phase 3 visual pass includes preliminary SVG character/cape, exhaust, parallax and stone textures. Painterly asset fidelity, background continuity and build/mobile verification remain open. No backend is planned.
+Phase 2 prototype merged and Android-tested by the user. Phase 3 painterly raster rework is in draft PR #3, awaiting visual approval and physical mobile testing. See [Phase 3 visuals](docs/PHASE_3_VISUALS.md) for asset provenance and verification. No backend is planned.
+

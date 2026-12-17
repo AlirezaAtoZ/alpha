@@ -19,3 +19,6 @@ Use REF_01 for character appearance, REF_05/04 for scenery, REF_02/03 for exhaus
 
 ## Approved prototype updates (text only)
 Variable-duration flight, full-screen input and regenerating gas tank are approved; see GAME_DESIGN.md and TECHNICAL_DESIGN.md. Original artwork remains unchanged.
+
+## Phase 3 raster derivatives
+See [Phase 3 visuals](PHASE_3_VISUALS.md) for the production assets derived from REF_01–05, pending visual approval. The original concept boards are unchanged.
