@@ -1,1 +1,33 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Project Alpha</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#c78e78;touch-action:none}#game{position:absolute;inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);overflow:hidden;touch-action:none}canvas{display:block}</style></head><body><div id="game"></div><script type="module" src="/src/main.ts"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Project Alpha</title>
+<link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/assets/logo.png">
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#394778;touch-action:none}
+#scenery{position:absolute;inset:0;overflow:hidden;pointer-events:none;--far:0px;--near:0px}
+#sunset,#rooftops{position:absolute;left:0;right:0;overflow:hidden;pointer-events:none}
+#sunset{inset:0}
+#rooftops{bottom:0;height:23%}
+.scenery-strip{position:absolute;left:0;top:0;height:100%;display:flex;width:max-content;will-change:transform}
+.scenery-tile{flex:none;height:100%;width:var(--tile-width);background-size:100% 100%;background-repeat:no-repeat}
+.scenery-tile:nth-child(even){transform:scaleX(-1)}
+#sunset .scenery-tile{background-image:url('/assets/sunset.webp')}
+#rooftops .scenery-tile{background-image:url('/assets/rooftops.webp')}
+#game{position:absolute;inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);overflow:hidden;touch-action:none}
+/* Fade world pixels at the actual playfield boundary, independent of object position. */
+#game canvas{
+ display:block;
+ -webkit-mask-image:linear-gradient(to right,transparent,#000 7%,#000 93%,transparent),linear-gradient(to bottom,transparent,#000 2.5%,#000 97.5%,transparent);
+ mask-image:linear-gradient(to right,transparent,#000 7%,#000 93%,transparent),linear-gradient(to bottom,transparent,#000 2.5%,#000 97.5%,transparent);
+ -webkit-mask-composite:source-in;
+ mask-composite:intersect;
+}
+</style>
+</head>
+<body><div id="scenery" aria-hidden="true"><div id="sunset"></div><div id="rooftops"></div></div><div id="game"></div><script type="module" src="/src/main.ts"></script></body>
+</html>

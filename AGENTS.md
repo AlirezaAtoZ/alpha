@@ -10,4 +10,5 @@ Read docs/GAME_DESIGN.md, docs/TECHNICAL_DESIGN.md and docs/DESIGN_REFERENCES.md
 - Keep local persistence resilient and offline gameplay self-contained. Verify mobile input, scaling, pause/resume, retry, collision recovery, reachable gaps and score persistence. Test PWA install/offline when implemented.
 - Report what changed, tests actually run, known limitations and any provisional decisions. Never claim untested performance or compatibility.
 
-Next milestone: implement the playable Phaser prototype using the provisional settings in docs/TECHNICAL_DESIGN.md, then tune based on playtesting.
+Next milestone: review the Phase 3 painterly raster visual rework in draft PR #3 against the original reference boards; see docs/PHASE_3_VISUALS.md. Do not merge before visual approval. Preserve the Phase 2 mechanics.
+

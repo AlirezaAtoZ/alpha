@@ -11,4 +11,5 @@ A lightweight, touch-first 2D mobile flying game, planned as an offline-capable 
 
 ## Status
 
-Design reference package prepared. Next milestone: playable prototype with placeholder graphics, followed by playtesting, final art and PWA support. No backend is planned.
+Phase 2 prototype merged and Android-tested by the user. Phase 3 painterly raster rework is in draft PR #3, awaiting visual approval and physical mobile testing. See [Phase 3 visuals](docs/PHASE_3_VISUALS.md) for asset provenance and verification. No backend is planned.
+
